@@ -56,6 +56,10 @@ input, select { padding: 8px; border-radius: 6px; border: 1px solid #334155; bac
     Lot Size: <input id="lotSize" type="number" value="0.01" step="0.01" style="width:60px">
     Leverage: <input id="leverage" type="number" value="50" min="50" max="500" style="width:60px">
   </div>
+  <div class="row" style="font-size:12px;color:#94a3b8">
+    VPN/Proxy: <input id="vpnProxy" type="text" placeholder="http://proxy:port" style="width:200px">
+    <button onclick="testVpn()" class="btn btn-primary" style="padding:4px 8px;font-size:12px">Test VPN</button>
+  </div>
   </div>
   <div class="row">
     <input id="apiKey" placeholder="API Key (Bitget)">
@@ -122,7 +126,10 @@ async function getPrice() {
   const pair = document.getElementById("pair").value;
   const symbol = pair.replace("USDT", "");
   try {
-    const resp = await fetch("https://api.bitget.com/api/v2/spot/market/tickers?symbol=" + symbol + "USDT");
+    const proxy = document.getElementById("vpnProxy").value.trim();
+    let url = "https://api.bitget.com/api/v2/spot/market/tickers?symbol=" + symbol + "USDT";
+    if (proxy) url = proxy + "?url=" + encodeURIComponent(url);
+    const resp = await fetch(url);
     const json = await resp.json();
     if (json.data && json.data.length > 0) {
       return parseFloat(json.data[0].lastPr);
@@ -360,10 +367,16 @@ function drawIndicatorChart() {
   ctx.fillText("Hist: " + result.hist.toFixed(4), 4, 42);
 }
 
-document.getElementById("demoMode").addEventListener("change", e => {
-  document.getElementById("apiKey").disabled = e.target.checked;
-  document.getElementById("apiSecret").disabled = e.target.checked;
-});
+function testVpn() {
+  const proxy = document.getElementById("vpnProxy").value.trim();
+  if (!proxy) { alert("Masukkan URL proxy/VPN"); return; }
+  fetch(proxy + "?url=" + encodeURIComponent("https://api.bitget.com/api/v2/spot/market/tickers?symbol=BTCUSDT"))
+    .then(r => r.json())
+    .then(j => alert(j.data ? "VPN OK - Bitget reachable" : "VPN gagal"))
+    .catch(e => alert("VPN error: " + e.message));
+}
+
+// no-op: demo mode handled by setMode buttons
 </script>
 </body>
 </html>
