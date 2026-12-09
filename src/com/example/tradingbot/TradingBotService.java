@@ -17,6 +17,15 @@ public class TradingBotService extends Service {
     private boolean running = false;
     private Thread worker;
     private ExchangeApi api = new ExchangeApi();
+    private void loadSettings() {
+        android.content.SharedPreferences prefs = getSharedPreferences("settings", MODE_PRIVATE);
+        api.configure(
+            prefs.getString("api_key", ""),
+            prefs.getString("api_secret", ""),
+            prefs.getString("passphrase", ""),
+            prefs.getBoolean("demo_mode", true)
+        );
+    }
     private TradingStrategy.Strategy strategy = new TradingStrategy.SmaCrossover();
     private String pair = "BTCUSDT";
     private List<String> log = new ArrayList<>();
@@ -27,6 +36,7 @@ public class TradingBotService extends Service {
     public void onCreate() {
         super.onCreate();
         instance = this;
+        loadSettings();
         createChannel();
     }
 

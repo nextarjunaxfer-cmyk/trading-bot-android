@@ -12,8 +12,11 @@
     <string name="log_title">Log Trading</string>
     <string name="clear_log">Hapus Log</string>
     <string name="open_settings">Pengaturan</string>
-    <string name="api_key_hint">API Key (Binance)</string>
-    <string name="api_secret_hint">API Secret</string>
+    <string name="api_key_hint">API Key (Bitget)</string>
+    <string name="api_secret_hint">API Secret (Bitget)</string>
+    <string name="passphrase_hint">Passphrase (Bitget)</string>
+    <string name="demo_mode">Mode Demo (Paper Trading)</string>
+    <string name="live_mode">Mode Live (Trading Nyata)</string>
     <string name="save_settings">Simpan</string>
     <string name="settings_saved">Pengaturan disimpan</string>
     <string name="no_trades">Belum ada transaksi</string>
