@@ -60,10 +60,12 @@ input, select { padding: 8px; border-radius: 6px; border: 1px solid #334155; bac
   <div>Harga: <span id="price">-</span></div>
   <div>Saldo: <span id="balance">-</span></div>
   <canvas id="chart" width="600" height="300" style="width:100%;margin-top:8px;background:#0f172a;border-radius:6px;"></canvas>
+  <canvas id="indicatorChart" width="600" height="120" style="width:100%;margin-top:4px;background:#0f172a;border-radius:6px;"></canvas>
   <div class="row" style="margin-top:8px">
     <label><input type="checkbox" id="showSma" checked> SMA</label>
     <label><input type="checkbox" id="showEma" checked> EMA</label>
     <label><input type="checkbox" id="showBb"> Bollinger</label>
+    <label><input type="checkbox" id="showRsi" checked> RSI</label>
   </div>
 </div>
 
@@ -151,6 +153,7 @@ function tick() {
   log.textContent += price + " | " + signal + " | bal=" + balance.toFixed(2) + "\n";
   log.scrollTop = log.scrollHeight;
   drawChart();
+  drawIndicatorChart();
   if (signal === "BUY") { balance -= 50; log.textContent += "  -> BUY @ " + price + "\n"; }
   if (signal === "SELL") { balance += 0.001 * price; log.textContent += "  -> SELL @ " + price + "\n"; }
 }
@@ -233,6 +236,52 @@ function drawChart() {
     });
     ctx.stroke();
     ctx.setLineDash([]);
+  }
+}
+
+function calcRSI(prices, period) {
+  if (prices.length < period+1) return null;
+  let gain=0, loss=0;
+  for (let i=prices.length-period; i<prices.length; i++) {
+    const d = prices[i]-prices[i-1];
+    if (d>0) gain+=d; else loss-=d;
+  }
+  if (loss===0) return 100;
+  const rs = gain/loss;
+  return 100 - (100/(1+rs));
+}
+
+function drawIndicatorChart() {
+  const canvas = document.getElementById("indicatorChart");
+  const ctx = canvas.getContext("2d");
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0,0,w,h);
+  if (prices.length < 15) return;
+  // Draw RSI
+  if (document.getElementById("showRsi").checked) {
+    // Background zones
+    ctx.fillStyle = "rgba(239,68,68,0.1)";
+    ctx.fillRect(0, 0, w, h*0.3);
+    ctx.fillStyle = "rgba(34,197,94,0.1)";
+    ctx.fillRect(0, h*0.7, w, h*0.3);
+    // RSI line
+    ctx.strokeStyle = "#f97316"; ctx.lineWidth = 2; ctx.beginPath();
+    const pts = [];
+    for (let i=14; i<prices.length; i++) {
+      const sl = prices.slice(0, i+1);
+      const rsi = calcRSI(sl, 14);
+      if (rsi !== null) pts.push(rsi);
+    }
+    pts.forEach((r,i) => {
+      const x = (i/(pts.length-1))*w;
+      const y = h - (r/100)*h;
+      if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+    // Labels
+    ctx.fillStyle = "#94a3b8"; ctx.font = "10px sans-serif";
+    ctx.fillText("RSI 70", 4, h*0.3+10);
+    ctx.fillText("RSI 30", 4, h*0.7-4);
   }
 }
 
