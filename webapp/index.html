@@ -6,7 +6,9 @@
 <title>Trading Bot - Bitget</title>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: -apple-system, sans-serif; background: #0f172a; color: #e2e8f0; padding: 16px; }
+body { font-family: -apple-system, sans-serif; background: #0f172a; color: #e2e8f0; padding: 16px; max-width: 1200px; margin: 0 auto; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
 .card { background: #1e293b; border-radius: 12px; padding: 16px; margin-bottom: 12px; }
 h1 { font-size: 20px; margin-bottom: 12px; }
 h2 { font-size: 16px; margin-bottom: 8px; color: #94a3b8; }
