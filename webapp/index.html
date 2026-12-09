@@ -44,6 +44,15 @@ input, select { padding: 8px; border-radius: 6px; border: 1px solid #334155; bac
       <option>SMA Crossover</option><option>RSI</option><option>MACD</option>
       <option>Bollinger Bands</option><option>EMA Crossover</option>
     </select>
+    <select id="timeframe">
+      <option value="1">1m</option><option value="5" selected>5m</option><option value="15">15m</option><option value="60">1h</option>
+    </select>
+  </div>
+  <div class="row" style="font-size:12px;color:#94a3b8">
+    SMA period: <input id="smaPeriod" type="number" value="20" style="width:50px">
+    EMA period: <input id="emaPeriod" type="number" value="9" style="width:50px">
+    RSI period: <input id="rsiPeriod" type="number" value="14" style="width:50px">
+    BB std: <input id="bbStd" type="number" value="2" step="0.5" style="width:50px">
   </div>
   <div class="row">
     <input id="apiKey" placeholder="API Key (Bitget)">
@@ -124,7 +133,8 @@ function startBot() {
   running = true;
   document.getElementById("status").textContent = "Berjalan";
   document.getElementById("status").className = "stat status-running";
-  interval = setInterval(tick, 3000);
+  const tf = parseInt(document.getElementById("timeframe").value);
+  interval = setInterval(tick, tf * 1000);
 }
 
 function stopBot() {
@@ -186,9 +196,10 @@ function drawChart() {
   if (document.getElementById("showSma").checked && prices.length >= 5) {
     ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 1.5; ctx.beginPath();
     candles.forEach((c,i) => {
-      const sl = prices.slice(Math.max(0,i*5), (i+1)*5);
-      if (sl.length===0) return;
-      const s = sl.reduce((a,b)=>a+b,0)/sl.length;
+      const period = parseInt(document.getElementById("smaPeriod").value) || 20;
+    const sl = prices.slice(Math.max(0, prices.length-period), prices.length);
+    if (sl.length===0) return;
+    const s = sl.reduce((a,b)=>a+b,0)/sl.length;
       const x = i*cw+cw/2, y = toY(s);
       if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
     });
@@ -218,8 +229,9 @@ function drawChart() {
       if (sl.length < 20) return;
       const s = sl.reduce((a,b)=>a+b,0)/sl.length;
       const v = sl.reduce((a,b)=>a+(b-s)**2,0)/20;
+      const bbStd = parseFloat(document.getElementById("bbStd").value) || 2;
       const std = Math.sqrt(v);
-      const x = i*cw+cw/2, y = toY(s+2*std);
+      const x = i*cw+cw/2, y = toY(s+bbStd*std);
       if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
     });
     ctx.stroke();
@@ -231,7 +243,7 @@ function drawChart() {
       const s = sl.reduce((a,b)=>a+b,0)/sl.length;
       const v = sl.reduce((a,b)=>a+(b-s)**2,0)/20;
       const std = Math.sqrt(v);
-      const x = i*cw+cw/2, y = toY(s-2*std);
+      const x = i*cw+cw/2, y = toY(s-bbStd*std);
       if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
     });
     ctx.stroke();
@@ -267,9 +279,10 @@ function drawIndicatorChart() {
     // RSI line
     ctx.strokeStyle = "#f97316"; ctx.lineWidth = 2; ctx.beginPath();
     const pts = [];
-    for (let i=14; i<prices.length; i++) {
+    const rsiPeriod = parseInt(document.getElementById("rsiPeriod").value) || 14;
+    for (let i=rsiPeriod; i<prices.length; i++) {
       const sl = prices.slice(0, i+1);
-      const rsi = calcRSI(sl, 14);
+      const rsi = calcRSI(sl, rsiPeriod);
       if (rsi !== null) pts.push(rsi);
     }
     pts.forEach((r,i) => {
