@@ -57,7 +57,7 @@ input, select { padding: 8px; border-radius: 6px; border: 1px solid #334155; bac
     Leverage: <input id="leverage" type="number" value="50" min="50" max="500" style="width:60px">
   </div>
   <div class="row" style="font-size:12px;color:#94a3b8">
-    VPN/Proxy: <input id="vpnProxy" type="text" value="https://corsproxy.io/?" placeholder="https://corsproxy.io/?" style="width:200px">
+    VPN/Proxy: <input id="vpnProxy" type="text" value="https://www.croxyproxy.com/" placeholder="https://www.croxyproxy.com/" style="width:200px">
     <button onclick="testVpn()" class="btn btn-primary" style="padding:4px 8px;font-size:12px">Test VPN</button>
   </div>
   </div>
@@ -129,7 +129,9 @@ async function getPrice() {
     const proxy = document.getElementById("vpnProxy").value.trim();
     let url = "https://api.bitget.com/api/v2/spot/market/tickers?symbol=" + symbol + "USDT";
     if (proxy) {
-      if (proxy.includes("corsproxy.io")) {
+      if (proxy.includes("croxyproxy.com")) {
+        url = proxy + url;
+      } else if (proxy.includes("corsproxy.io")) {
         url = proxy + url;
       } else {
         url = proxy + "?url=" + encodeURIComponent(url);
@@ -377,7 +379,7 @@ function testVpn() {
   const proxy = document.getElementById("vpnProxy").value.trim();
   if (!proxy) { alert("Masukkan URL proxy/VPN"); return; }
   const testUrl = "https://api.bitget.com/api/v2/spot/market/tickers?symbol=BTCUSDT";
-  const fetchUrl = proxy.includes("corsproxy.io") ? proxy + testUrl : proxy + "?url=" + encodeURIComponent(testUrl);
+  const fetchUrl = (proxy.includes("croxyproxy.com") || proxy.includes("corsproxy.io")) ? proxy + testUrl : proxy + "?url=" + encodeURIComponent(testUrl);
   fetch(fetchUrl)
     .then(r => r.json())
     .then(j => alert(j.data ? "VPN OK - Bitget reachable" : "VPN gagal"))
