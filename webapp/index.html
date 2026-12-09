@@ -101,15 +101,15 @@ function setMode(mode) {
     }
     realMode = true;
     document.getElementById("demoBtn").style.opacity = "0.5";
-    document.getElementById("demoBtn").disabled = true;
+    document.getElementById("demoBtn").disabled = false;
     document.getElementById("realBtn").style.opacity = "1";
-    document.getElementById("realBtn").disabled = false;
+    document.getElementById("realBtn").disabled = true;
   } else {
     realMode = false;
     document.getElementById("demoBtn").style.opacity = "1";
-    document.getElementById("demoBtn").disabled = false;
+    document.getElementById("demoBtn").disabled = true;
     document.getElementById("realBtn").style.opacity = "0.5";
-    document.getElementById("realBtn").disabled = true;
+    document.getElementById("realBtn").disabled = false;
   }
 }
 
