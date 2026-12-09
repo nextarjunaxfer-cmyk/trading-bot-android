@@ -128,7 +128,13 @@ async function getPrice() {
   try {
     const proxy = document.getElementById("vpnProxy").value.trim();
     let url = "https://api.bitget.com/api/v2/spot/market/tickers?symbol=" + symbol + "USDT";
-    if (proxy) url = proxy + "?url=" + encodeURIComponent(url);
+    if (proxy) {
+      if (proxy.includes("corsproxy.io")) {
+        url = proxy + url;
+      } else {
+        url = proxy + "?url=" + encodeURIComponent(url);
+      }
+    }
     const resp = await fetch(url);
     const json = await resp.json();
     if (json.data && json.data.length > 0) {
@@ -339,7 +345,7 @@ function drawIndicatorChart() {
   const w = canvas.width, h = canvas.height;
   ctx.clearRect(0,0,w,h);
   if (prices.length < 26) return;
-  if (!document.getElementById("showMacd").checked) return;
+  // MACD always shown
   const fast = parseInt(document.getElementById("macdFast").value) || 12;
   const slow = parseInt(document.getElementById("macdSlow").value) || 26;
   const sig = parseInt(document.getElementById("macdSignal").value) || 9;
@@ -370,7 +376,9 @@ function drawIndicatorChart() {
 function testVpn() {
   const proxy = document.getElementById("vpnProxy").value.trim();
   if (!proxy) { alert("Masukkan URL proxy/VPN"); return; }
-  fetch(proxy + "?url=" + encodeURIComponent("https://api.bitget.com/api/v2/spot/market/tickers?symbol=BTCUSDT"))
+  const testUrl = "https://api.bitget.com/api/v2/spot/market/tickers?symbol=BTCUSDT";
+  const fetchUrl = proxy.includes("corsproxy.io") ? proxy + testUrl : proxy + "?url=" + encodeURIComponent(testUrl);
+  fetch(fetchUrl)
     .then(r => r.json())
     .then(j => alert(j.data ? "VPN OK - Bitget reachable" : "VPN gagal"))
     .catch(e => alert("VPN error: " + e.message));
