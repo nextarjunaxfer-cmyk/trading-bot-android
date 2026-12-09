@@ -97,7 +97,7 @@ let running = false, interval = null, balance = 10000, basePrice = 65000, prices
 let position = null; // {entry, amount, side}
 let realMode = false;
 
-function setMode(mode) {
+async function setMode(mode) {
   if (mode === "real") {
     const key = document.getElementById("apiKey").value.trim();
     const secret = document.getElementById("apiSecret").value.trim();
@@ -110,6 +110,9 @@ function setMode(mode) {
     document.getElementById("demoBtn").disabled = false;
     document.getElementById("realBtn").style.opacity = "1";
     document.getElementById("realBtn").disabled = true;
+    const rb = await getRealBalance();
+    if (rb !== null) { balance = rb; document.getElementById("balance").textContent = balance.toFixed(2) + " (REAL)"; }
+    else { alert("Gagal fetch saldo real. Cek API key/passphrase."); }
   } else {
     realMode = false;
     document.getElementById("demoBtn").style.opacity = "1";
@@ -121,6 +124,43 @@ function setMode(mode) {
 
 // Initialize: demo active
 setMode("demo");
+
+async function getRealBalance() {
+  const key = document.getElementById("apiKey").value.trim();
+  const secret = document.getElementById("apiSecret").value.trim();
+  const pass = document.getElementById("passphrase").value.trim();
+  if (!key || !secret || !pass) return null;
+  try {
+    const ts = Date.now().toString();
+    const method = "GET";
+    const path = "/api/v2/spot/account/assets";
+    const msg = ts + method + path;
+    const enc = new TextEncoder();
+    const cryptoKey = await crypto.subtle.importKey("raw", enc.encode(secret), {name:"HMAC", hash:"SHA-256"}, false, ["sign"]);
+    const sig = await crypto.subtle.sign("HMAC", cryptoKey, enc.encode(msg));
+    const signature = btoa(String.fromCharCode(...new Uint8Array(sig)));
+    const proxy = document.getElementById("vpnProxy").value.trim();
+    let url = "https://api.bitget.com" + path;
+    if (proxy.includes("corsproxy.io")) url = proxy + url;
+    const resp = await fetch(url, {
+      headers: {
+        "ACCESS-KEY": key,
+        "ACCESS-SIGN": signature,
+        "ACCESS-TIMESTAMP": ts,
+        "ACCESS-PASSPHRASE": pass,
+        "Content-Type": "application/json"
+      }
+    });
+    const json = await resp.json();
+    if (json.data && json.data.length > 0) {
+      const usdt = json.data.find(a => a.coin === "USDT");
+      return usdt ? parseFloat(usdt.available) : 0;
+    }
+  } catch (e) {
+    console.log("Balance fetch error:", e);
+  }
+  return null;
+}
 
 async function getPrice() {
   const pair = document.getElementById("pair").value;
@@ -216,6 +256,10 @@ async function tick() {
   }
   const signal = evaluate(document.getElementById("strategy").value, prices);
   document.getElementById("price").textContent = price;
+  if (realMode) {
+    const rb = await getRealBalance();
+    if (rb !== null) balance = rb;
+  }
   document.getElementById("balance").textContent = balance.toFixed(2) + (realMode ? " (REAL)" : " (DEMO)");
   const log = document.getElementById("log");
   log.textContent += price + " | " + signal + " | bal=" + balance.toFixed(2) + "\n";
