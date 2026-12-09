@@ -59,6 +59,7 @@ input, select { padding: 8px; border-radius: 6px; border: 1px solid #334155; bac
   <h2>Market</h2>
   <div>Harga: <span id="price">-</span></div>
   <div>Saldo: <span id="balance">-</span></div>
+  <canvas id="chart" width="400" height="200" style="width:100%;margin-top:8px;background:#0f172a;border-radius:6px;"></canvas>
 </div>
 
 <div class="card">
@@ -136,8 +137,33 @@ function tick() {
   const log = document.getElementById("log");
   log.textContent += price + " | " + signal + " | bal=" + balance.toFixed(2) + "\n";
   log.scrollTop = log.scrollHeight;
+  drawChart();
   if (signal === "BUY") { balance -= 50; log.textContent += "  -> BUY @ " + price + "\n"; }
   if (signal === "SELL") { balance += 0.001 * price; log.textContent += "  -> SELL @ " + price + "\n"; }
+}
+
+function drawChart() {
+  const canvas = document.getElementById("chart");
+  const ctx = canvas.getContext("2d");
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0,0,w,h);
+  if (prices.length < 2) return;
+  const min = Math.min(...prices), max = Math.max(...prices);
+  const range = max - min || 1;
+  ctx.strokeStyle = "#3b82f6";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  prices.forEach((p,i) => {
+    const x = (i/(prices.length-1))*w;
+    const y = h - ((p-min)/range)*h*0.8 - h*0.1;
+    if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+  // Draw last price dot
+  const last = prices[prices.length-1];
+  const lx = w, ly = h - ((last-min)/range)*h*0.8 - h*0.1;
+  ctx.fillStyle = "#22c55e";
+  ctx.beginPath(); ctx.arc(lx-5, ly, 4, 0, Math.PI*2); ctx.fill();
 }
 
 document.getElementById("demoMode").addEventListener("change", e => {
