@@ -19,7 +19,7 @@ public class MainActivity extends Activity {
     private Runnable updater;
 
     private String[] pairs = {"BTCUSDT", "ETHUSDT", "BNBUSDT"};
-    private String[] strategies = {"SMA Crossover", "RSI"};
+    private String[] strategies = {"SMA Crossover", "RSI", "MACD", "Bollinger Bands", "EMA Crossover"};
 
     @Override
     protected void onCreate(Bundle state) {

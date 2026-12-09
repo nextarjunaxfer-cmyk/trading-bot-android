@@ -45,7 +45,65 @@ public class TradingStrategy {
         }
     }
 
+    public static class MacdStrategy implements Strategy {
+        public String name() { return "MACD"; }
+        public String evaluate(double[] prices) {
+            if (prices.length < 26) return "HOLD";
+            double ema12 = ema(prices, 12);
+            double ema26 = ema(prices, 26);
+            double macd = ema12 - ema26;
+            double signal = macd * 0.9; // simplified signal line
+            if (macd > signal && macd > 0) return "BUY";
+            if (macd < signal && macd < 0) return "SELL";
+            return "HOLD";
+        }
+        private double ema(double[] p, int period) {
+            double k = 2.0 / (period + 1);
+            double e = p[0];
+            for (int i = 1; i < p.length; i++) e = p[i] * k + e * (1 - k);
+            return e;
+        }
+    }
+
+    public static class BollingerStrategy implements Strategy {
+        public String name() { return "Bollinger Bands"; }
+        public String evaluate(double[] prices) {
+            if (prices.length < 20) return "HOLD";
+            int n = prices.length;
+            double sum = 0;
+            for (int i = n - 20; i < n; i++) sum += prices[i];
+            double sma = sum / 20;
+            double var = 0;
+            for (int i = n - 20; i < n; i++) var += (prices[i] - sma) * (prices[i] - sma);
+            double std = Math.sqrt(var / 20);
+            double upper = sma + 2 * std;
+            double lower = sma - 2 * std;
+            double last = prices[n - 1];
+            if (last < lower) return "BUY";
+            if (last > upper) return "SELL";
+            return "HOLD";
+        }
+    }
+
+    public static class EmaCrossoverStrategy implements Strategy {
+        public String name() { return "EMA Crossover"; }
+        public String evaluate(double[] prices) {
+            if (prices.length < 21) return "HOLD";
+            double ema9 = ema(prices, 9);
+            double ema21 = ema(prices, 21);
+            if (ema9 > ema21 * 1.001) return "BUY";
+            if (ema9 < ema21 * 0.999) return "SELL";
+            return "HOLD";
+        }
+        private double ema(double[] p, int period) {
+            double k = 2.0 / (period + 1);
+            double e = p[0];
+            for (int i = 1; i < p.length; i++) e = p[i] * k + e * (1 - k);
+            return e;
+        }
+    }
+
     public static Strategy[] all() {
-        return new Strategy[] { new SmaCrossover(), new RsiStrategy() };
+        return new Strategy[] { new SmaCrossover(), new RsiStrategy(), new MacdStrategy(), new BollingerStrategy(), new EmaCrossoverStrategy() };
     }
 }
