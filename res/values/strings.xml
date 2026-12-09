@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">Trading Bot</string>
+    <string name="settings_title">Pengaturan</string>
+    <string name="start_bot">Mulai Bot</string>
+    <string name="stop_bot">Hentikan Bot</string>
+    <string name="status_running">Status: Berjalan</string>
+    <string name="status_stopped">Status: Berhenti</string>
+    <string name="pair_label">Pasangan:</string>
+    <string name="strategy_label">Strategi:</string>
+    <string name="balance_label">Saldo:</string>
+    <string name="price_label">Harga:</string>
+    <string name="log_title">Log Trading</string>
+    <string name="clear_log">Hapus Log</string>
+    <string name="open_settings">Pengaturan</string>
+    <string name="api_key_hint">API Key (Binance)</string>
+    <string name="api_secret_hint">API Secret</string>
+    <string name="save_settings">Simpan</string>
+    <string name="settings_saved">Pengaturan disimpan</string>
+    <string name="no_trades">Belum ada transaksi</string>
+</resources>
