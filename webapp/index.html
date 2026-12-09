@@ -49,11 +49,9 @@ input, select { padding: 8px; border-radius: 6px; border: 1px solid #334155; bac
     </select>
   </div>
   <div class="row" style="font-size:12px;color:#94a3b8">
-    SMA period: <input id="smaPeriod" type="number" value="20" style="width:50px">
-    EMA period: <input id="emaPeriod" type="number" value="9" style="width:50px">
-    RSI period: <input id="rsiPeriod" type="number" value="14" style="width:50px">
-    BB std: <input id="bbStd" type="number" value="2" step="0.5" style="width:50px">
-    MACD: <input id="macdFast" type="number" value="12" style="width:40px">/<input id="macdSlow" type="number" value="26" style="width:40px">/<input id="macdSignal" type="number" value="9" style="width:40px">
+    Take Profit: <input id="tpAmount" type="number" value="50" style="width:60px">
+    <select id="tpCurrency"><option value="USDT">USDT</option><option value="USD">USD</option></select>
+  </div>
   </div>
   <div class="row">
     <input id="apiKey" placeholder="API Key (Bitget)">
@@ -72,12 +70,11 @@ input, select { padding: 8px; border-radius: 6px; border: 1px solid #334155; bac
   <canvas id="chart" width="600" height="300" style="width:100%;margin-top:8px;background:#0f172a;border-radius:6px;"></canvas>
   <canvas id="indicatorChart" width="600" height="120" style="width:100%;margin-top:4px;background:#0f172a;border-radius:6px;"></canvas>
   <div class="row" style="margin-top:8px">
-    <label><input type="checkbox" id="showSma" checked> SMA</label>
-    <label><input type="checkbox" id="showEma" checked> EMA</label>
-    <label><input type="checkbox" id="showBb"> Bollinger</label>
-    <label><input type="checkbox" id="showRsi" checked> RSI</label>
-    <label><input type="checkbox" id="showStoch"> Stoch</label>
-    <label><input type="checkbox" id="showMacd"> MACD</label>
+    <label><input type="checkbox" id="showMacd" checked> MACD</label>
+    <span style="color:#94a3b8">Fast/Slow/Signal:</span>
+    <input id="macdFast" type="number" value="12" style="width:40px">
+    <input id="macdSlow" type="number" value="26" style="width:40px">
+    <input id="macdSignal" type="number" value="9" style="width:40px">
   </div>
 </div>
 
@@ -88,6 +85,7 @@ input, select { padding: 8px; border-radius: 6px; border: 1px solid #334155; bac
 
 <script>
 let running = false, interval = null, balance = 10000, basePrice = 65000, prices = [], candles = [];
+let position = null; // {entry, amount, side}
 
 function getPrice() {
   basePrice += (Math.random() - 0.5) * 200;
@@ -167,8 +165,22 @@ function tick() {
   log.scrollTop = log.scrollHeight;
   drawChart();
   drawIndicatorChart();
-  if (signal === "BUY") { balance -= 50; log.textContent += "  -> BUY @ " + price + "\n"; }
-  if (signal === "SELL") { balance += 0.001 * price; log.textContent += "  -> SELL @ " + price + "\n"; }
+  if (signal === "BUY") { balance -= 50; position = {entry: price, amount: 50, side: "BUY"}; log.textContent += "  -> BUY @ " + price + "\n"; }
+  if (signal === "SELL") { balance += 0.001 * price; position = {entry: price, amount: 0.001, side: "SELL"}; log.textContent += "  -> SELL @ " + price + "\n"; }
+  // Take Profit check
+  if (position) {
+    const tpAmt = parseFloat(document.getElementById("tpAmount").value) || 50;
+    const tpCur = document.getElementById("tpCurrency").value;
+    let profit = 0;
+    if (position.side === "BUY") profit = (price - position.entry) * position.amount;
+    else profit = (position.entry - price) * position.amount;
+    if (profit >= tpAmt) {
+      if (position.side === "BUY") balance += position.amount * price;
+      else balance -= position.amount * price;
+      log.textContent += "  -> TAKE PROFIT +" + profit.toFixed(2) + " " + tpCur + " @ " + price + "\n";
+      position = null;
+    }
+  }
 }
 
 function drawChart() {
@@ -195,63 +207,7 @@ function drawChart() {
     ctx.fillRect(x-cw*0.3, top, cw*0.6, Math.max(1, bot-top));
   });
 
-  // SMA overlay
-  if (document.getElementById("showSma").checked && prices.length >= 5) {
-    ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 1.5; ctx.beginPath();
-    candles.forEach((c,i) => {
-      const period = parseInt(document.getElementById("smaPeriod").value) || 20;
-    const sl = prices.slice(Math.max(0, prices.length-period), prices.length);
-    if (sl.length===0) return;
-    const s = sl.reduce((a,b)=>a+b,0)/sl.length;
-      const x = i*cw+cw/2, y = toY(s);
-      if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
-    });
-    ctx.stroke();
-  }
-
-  // EMA overlay
-  if (document.getElementById("showEma").checked && prices.length >= 9) {
-    ctx.strokeStyle = "#a855f7"; ctx.lineWidth = 1.5; ctx.beginPath();
-    let e = prices[0];
-    candles.forEach((c,i) => {
-      const idx = Math.min((i+1)*5-1, prices.length-1);
-      const k = 2/10; e = prices[idx]*k + e*(1-k);
-      const x = i*cw+cw/2, y = toY(e);
-      if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
-    });
-    ctx.stroke();
-  }
-
-  // Bollinger Bands
-  if (document.getElementById("showBb").checked && prices.length >= 20) {
-    ctx.strokeStyle = "#64748b"; ctx.lineWidth = 1; ctx.setLineDash([4,4]);
-    // Upper
-    ctx.beginPath();
-    candles.forEach((c,i) => {
-      const sl = prices.slice(Math.max(0, prices.length-20), prices.length);
-      if (sl.length < 20) return;
-      const s = sl.reduce((a,b)=>a+b,0)/sl.length;
-      const v = sl.reduce((a,b)=>a+(b-s)**2,0)/20;
-      const bbStd = parseFloat(document.getElementById("bbStd").value) || 2;
-      const std = Math.sqrt(v);
-      const x = i*cw+cw/2, y = toY(s+bbStd*std);
-      if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
-    });
-    ctx.stroke();
-    // Lower
-    ctx.beginPath();
-    candles.forEach((c,i) => {
-      const sl = prices.slice(Math.max(0, prices.length-20), prices.length);
-      if (sl.length < 20) return;
-      const s = sl.reduce((a,b)=>a+b,0)/sl.length;
-      const v = sl.reduce((a,b)=>a+(b-s)**2,0)/20;
-      const std = Math.sqrt(v);
-      const x = i*cw+cw/2, y = toY(s-bbStd*std);
-      if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
-    });
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
+  // Only candlestick - MACD shown in separate indicator panel below
 }
 
 function calcRSI(prices, period) {
@@ -300,80 +256,33 @@ function drawIndicatorChart() {
   const ctx = canvas.getContext("2d");
   const w = canvas.width, h = canvas.height;
   ctx.clearRect(0,0,w,h);
-  if (prices.length < 15) return;
-  // Draw RSI
-  if (document.getElementById("showRsi").checked) {
-    // Background zones
-    ctx.fillStyle = "rgba(239,68,68,0.1)";
-    ctx.fillRect(0, 0, w, h*0.3);
-    ctx.fillStyle = "rgba(34,197,94,0.1)";
-    ctx.fillRect(0, h*0.7, w, h*0.3);
-    // RSI line
-    ctx.strokeStyle = "#f97316"; ctx.lineWidth = 2; ctx.beginPath();
-    const pts = [];
-    const rsiPeriod = parseInt(document.getElementById("rsiPeriod").value) || 14;
-    for (let i=rsiPeriod; i<prices.length; i++) {
-      const sl = prices.slice(0, i+1);
-      const rsi = calcRSI(sl, rsiPeriod);
-      if (rsi !== null) pts.push(rsi);
-    }
-    pts.forEach((r,i) => {
-      const x = (i/(pts.length-1))*w;
-      const y = h - (r/100)*h;
-      if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
-    });
-    ctx.stroke();
-    // Labels
-    ctx.fillStyle = "#94a3b8"; ctx.font = "10px sans-serif";
-    ctx.fillText("RSI 70", 4, h*0.3+10);
-    ctx.fillText("RSI 30", 4, h*0.7-4);
-  }
-  // Stochastic
-  if (document.getElementById("showStoch").checked && prices.length >= 14) {
-    ctx.strokeStyle = "#06b6d4"; ctx.lineWidth = 1.5; ctx.beginPath();
-    const pts = [];
-    for (let i=14; i<prices.length; i++) {
-      const sl = prices.slice(0, i+1);
-      const k = calcStoch(sl, 14, 3);
-      if (k !== null) pts.push(k);
-    }
-    pts.forEach((k,i) => {
-      const x = (i/(pts.length-1))*w;
-      const y = h - (k/100)*h;
-      if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
-    });
-    ctx.stroke();
-  }
-  // MACD
-  if (document.getElementById("showMacd").checked && prices.length >= 26) {
-    const fast = parseInt(document.getElementById("macdFast").value) || 12;
-    const slow = parseInt(document.getElementById("macdSlow").value) || 26;
-    const sig = parseInt(document.getElementById("macdSignal").value) || 9;
-    const result = calcMACD(prices, fast, slow, sig);
-    if (result) {
-      // Draw MACD line
-      ctx.strokeStyle = "#3b82f6"; ctx.lineWidth = 1.5; ctx.beginPath();
-      // Simple: draw current value as horizontal reference
-      const mid = h/2;
-      const scale = 5;
-      ctx.moveTo(0, mid - result.macd*scale);
-      ctx.lineTo(w, mid - result.macd*scale);
-      ctx.stroke();
-      // Signal line
-      ctx.strokeStyle = "#f97316"; ctx.lineWidth = 1.5; ctx.beginPath();
-      ctx.moveTo(0, mid - result.signal*scale);
-      ctx.lineTo(w, mid - result.signal*scale);
-      ctx.stroke();
-      // Histogram
-      const histH = result.hist * scale;
-      ctx.fillStyle = result.hist >= 0 ? "rgba(34,197,94,0.5)" : "rgba(239,68,68,0.5)";
-      ctx.fillRect(w/2 - 20, mid - histH, 40, Math.abs(histH));
-      // Labels
-      ctx.fillStyle = "#94a3b8"; ctx.font = "10px sans-serif";
-      ctx.fillText("MACD: " + result.macd.toFixed(2), 4, 12);
-      ctx.fillText("Signal: " + result.signal.toFixed(2), 4, 24);
-    }
-  }
+  if (prices.length < 26) return;
+  if (!document.getElementById("showMacd").checked) return;
+  const fast = parseInt(document.getElementById("macdFast").value) || 12;
+  const slow = parseInt(document.getElementById("macdSlow").value) || 26;
+  const sig = parseInt(document.getElementById("macdSignal").value) || 9;
+  const result = calcMACD(prices, fast, slow, sig);
+  if (!result) return;
+  const mid = h/2;
+  const scale = 3;
+  const histH = result.hist * scale * 10;
+  ctx.fillStyle = result.hist >= 0 ? "rgba(34,197,94,0.6)" : "rgba(239,68,68,0.6)";
+  ctx.fillRect(w/2 - 30, mid - histH, 60, Math.abs(histH));
+  ctx.strokeStyle = "#3b82f6"; ctx.lineWidth = 2; ctx.beginPath();
+  ctx.moveTo(0, mid - result.macd*scale);
+  ctx.lineTo(w, mid - result.macd*scale);
+  ctx.stroke();
+  ctx.strokeStyle = "#f97316"; ctx.lineWidth = 2; ctx.beginPath();
+  ctx.moveTo(0, mid - result.signal*scale);
+  ctx.lineTo(w, mid - result.signal*scale);
+  ctx.stroke();
+  ctx.strokeStyle = "#475569"; ctx.lineWidth = 1; ctx.setLineDash([4,4]);
+  ctx.beginPath(); ctx.moveTo(0,mid); ctx.lineTo(w,mid); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#94a3b8"; ctx.font = "11px sans-serif";
+  ctx.fillText("MACD: " + result.macd.toFixed(4), 4, 14);
+  ctx.fillText("Signal: " + result.signal.toFixed(4), 4, 28);
+  ctx.fillText("Hist: " + result.hist.toFixed(4), 4, 42);
 }
 
 document.getElementById("demoMode").addEventListener("change", e => {
