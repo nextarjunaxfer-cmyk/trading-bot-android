@@ -61,7 +61,8 @@ input, select { padding: 8px; border-radius: 6px; border: 1px solid #334155; bac
   </div>
   <div class="row">
     <input id="passphrase" type="password" placeholder="Passphrase">
-    <button id="modeToggle" class="btn btn-success" onclick="toggleMode()">Mode: DEMO</button>
+    <button id="demoBtn" class="btn btn-success" onclick="setMode('demo')">DEMO</button>
+    <button id="realBtn" class="btn btn-danger" onclick="setMode('real')" style="opacity:0.5">REAL</button>
   </div>
 </div>
 
@@ -90,26 +91,30 @@ let running = false, interval = null, balance = 10000, basePrice = 65000, prices
 let position = null; // {entry, amount, side}
 let realMode = false;
 
-function toggleMode() {
-  realMode = !realMode;
-  const btn = document.getElementById("modeToggle");
-  if (realMode) {
-    btn.textContent = "Mode: REAL";
-    btn.className = "btn btn-danger";
+function setMode(mode) {
+  if (mode === "real") {
     const key = document.getElementById("apiKey").value.trim();
     const secret = document.getElementById("apiSecret").value.trim();
     if (!key || !secret) {
       alert("API Key & Secret wajib diisi untuk mode REAL");
-      realMode = false;
-      btn.textContent = "Mode: DEMO";
-      btn.className = "btn btn-success";
       return;
     }
+    realMode = true;
+    document.getElementById("demoBtn").style.opacity = "0.5";
+    document.getElementById("demoBtn").disabled = true;
+    document.getElementById("realBtn").style.opacity = "1";
+    document.getElementById("realBtn").disabled = false;
   } else {
-    btn.textContent = "Mode: DEMO";
-    btn.className = "btn btn-success";
+    realMode = false;
+    document.getElementById("demoBtn").style.opacity = "1";
+    document.getElementById("demoBtn").disabled = false;
+    document.getElementById("realBtn").style.opacity = "0.5";
+    document.getElementById("realBtn").disabled = true;
   }
 }
+
+// Initialize: demo active
+setMode("demo");
 
 async function getPrice() {
   const pair = document.getElementById("pair").value;
@@ -194,7 +199,7 @@ async function tick() {
   }
   const signal = evaluate(document.getElementById("strategy").value, prices);
   document.getElementById("price").textContent = price;
-  document.getElementById("balance").textContent = balance.toFixed(2);
+  document.getElementById("balance").textContent = balance.toFixed(2) + (realMode ? " (REAL)" : " (DEMO)");
   const log = document.getElementById("log");
   log.textContent += price + " | " + signal + " | bal=" + balance.toFixed(2) + "\n";
   log.scrollTop = log.scrollHeight;
