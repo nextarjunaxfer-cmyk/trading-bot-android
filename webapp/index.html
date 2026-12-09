@@ -51,6 +51,8 @@ input, select { padding: 8px; border-radius: 6px; border: 1px solid #334155; bac
   <div class="row" style="font-size:12px;color:#94a3b8">
     Take Profit: <input id="tpAmount" type="number" value="50" style="width:60px">
     <select id="tpCurrency"><option value="USDT">USDT</option><option value="USD">USD</option></select>
+    Lot Size: <input id="lotSize" type="number" value="0.01" step="0.01" style="width:60px">
+    Leverage: <input id="leverage" type="number" value="50" min="50" max="500" style="width:60px">
   </div>
   </div>
   <div class="row">
@@ -176,8 +178,11 @@ async function tick() {
   log.scrollTop = log.scrollHeight;
   drawChart();
   drawIndicatorChart();
-  if (signal === "BUY") { balance -= 50; position = {entry: price, amount: 50, side: "BUY"}; log.textContent += "  -> BUY @ " + price + "\n"; }
-  if (signal === "SELL") { balance += 0.001 * price; position = {entry: price, amount: 0.001, side: "SELL"}; log.textContent += "  -> SELL @ " + price + "\n"; }
+  const lotSize = parseFloat(document.getElementById("lotSize").value) || 0.01;
+  const leverage = parseInt(document.getElementById("leverage").value) || 50;
+  const levFactor = Math.min(Math.max(leverage, 50), 500) / 50;
+  if (signal === "BUY") { const amt = lotSize * levFactor; balance -= amt * price; position = {entry: price, amount: amt, side: "BUY"}; log.textContent += "  -> BUY " + amt.toFixed(4) + " @ " + price + " (lev " + leverage + "x)\n"; }
+  if (signal === "SELL") { const amt = lotSize * levFactor; balance += amt * price; position = {entry: price, amount: amt, side: "SELL"}; log.textContent += "  -> SELL " + amt.toFixed(4) + " @ " + price + " (lev " + leverage + "x)\n"; }
   // Take Profit check
   if (position) {
     const tpAmt = parseFloat(document.getElementById("tpAmount").value) || 50;
