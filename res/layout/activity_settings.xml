@@ -7,9 +7,13 @@
 
     <EditText android:id="@+id/apiKeyInput" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/api_key_hint" android:inputType="text" />
     <EditText android:id="@+id/apiSecretInput" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/api_secret_hint" android:inputType="textPassword" />
+    <CheckBox android:id="@+id/showSecretToggle" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Tampilkan Secret" />
     <EditText android:id="@+id/passphraseInput" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/passphrase_hint" android:inputType="textPassword" />
 
     <CheckBox android:id="@+id/demoToggle" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/demo_mode" android:checked="true" android:layout_marginTop="12dp" />
 
-    <Button android:id="@+id/saveButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/save_settings" android:layout_marginTop="12dp" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="12dp">
+        <Button android:id="@+id/testButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Test Koneksi" />
+        <Button android:id="@+id/saveButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/save_settings" />
+    </LinearLayout>
 </LinearLayout>
