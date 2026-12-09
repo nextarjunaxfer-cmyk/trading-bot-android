@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trading Bot - Bitget</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, sans-serif; background: #0f172a; color: #e2e8f0; padding: 16px; }
+.card { background: #1e293b; border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+h1 { font-size: 20px; margin-bottom: 12px; }
+h2 { font-size: 16px; margin-bottom: 8px; color: #94a3b8; }
+.row { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.btn { padding: 10px 16px; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; }
+.btn-primary { background: #3b82f6; color: white; }
+.btn-danger { background: #ef4444; color: white; }
+.btn-success { background: #22c55e; color: white; }
+input, select { padding: 8px; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: #e2e8f0; flex: 1; min-width: 120px; }
+.stat { font-size: 24px; font-weight: bold; }
+.log { background: #0f172a; padding: 8px; border-radius: 6px; font-family: monospace; font-size: 12px; max-height: 200px; overflow-y: auto; white-space: pre-wrap; }
+.status-running { color: #22c55e; }
+.status-stopped { color: #ef4444; }
+</style>
+</head>
+<body>
+<h1>Trading Bot — Bitget</h1>
+
+<div class="card">
+  <h2>Status</h2>
+  <div class="stat" id="status">Berhenti</div>
+  <div class="row" style="margin-top:8px">
+    <button class="btn btn-success" onclick="startBot()">Mulai Bot</button>
+    <button class="btn btn-danger" onclick="stopBot()">Hentikan Bot</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Konfigurasi</h2>
+  <div class="row">
+    <select id="pair">
+      <option>BTCUSDT</option><option>ETHUSDT</option><option>BNBUSDT</option>
+    </select>
+    <select id="strategy">
+      <option>SMA Crossover</option><option>RSI</option><option>MACD</option>
+      <option>Bollinger Bands</option><option>EMA Crossover</option>
+    </select>
+  </div>
+  <div class="row">
+    <input id="apiKey" placeholder="API Key (Bitget)">
+    <input id="apiSecret" type="password" placeholder="API Secret">
+  </div>
+  <div class="row">
+    <input id="passphrase" type="password" placeholder="Passphrase">
+    <label><input type="checkbox" id="demoMode" checked> Mode Demo</label>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Market</h2>
+  <div>Harga: <span id="price">-</span></div>
+  <div>Saldo: <span id="balance">-</span></div>
+</div>
+
+<div class="card">
+  <h2>Log Trading</h2>
+  <div class="log" id="log">Belum ada transaksi</div>
+</div>
+
+<script>
+let running = false, interval = null, balance = 10000, basePrice = 65000, prices = [];
+
+function getPrice() {
+  basePrice += (Math.random() - 0.5) * 200;
+  return Math.round(basePrice * 100) / 100;
+}
+
+function sma(arr, n) { let s=0; for(let i=arr.length-n;i<arr.length;i++) s+=arr[i]; return s/n; }
+function ema(arr, p) { let k=2/(p+1), e=arr[0]; for(let i=1;i<arr.length;i++) e=arr[i]*k+e*(1-k); return e; }
+
+function evaluate(strategy, prices) {
+  if (prices.length < 5) return "HOLD";
+  if (strategy === "SMA Crossover") {
+    if (prices.length < 20) return "HOLD";
+    const s = sma(prices,5), l = sma(prices,20);
+    if (s > l*1.001) return "BUY"; if (s < l*0.999) return "SELL";
+  }
+  if (strategy === "RSI") {
+    if (prices.length < 15) return "HOLD";
+    let g=0,l=0;
+    for(let i=prices.length-14;i<prices.length;i++){const d=prices[i]-prices[i-1]; if(d>0)g+=d;else l-=d;}
+    const rsi = l===0?100:100-(100/(1+g/l));
+    if (rsi<30) return "BUY"; if (rsi>70) return "SELL";
+  }
+  if (strategy === "MACD") {
+    if (prices.length < 26) return "HOLD";
+    const m = ema(prices,12)-ema(prices,26);
+    if (m>0) return "BUY"; if (m<0) return "SELL";
+  }
+  if (strategy === "Bollinger Bands") {
+    if (prices.length < 20) return "HOLD";
+    const s=sma(prices,20); let v=0;
+    for(let i=prices.length-20;i<prices.length;i++) v+=(prices[i]-s)**2;
+    const std=Math.sqrt(v/20), last=prices[prices.length-1];
+    if (last < s-2*std) return "BUY"; if (last > s+2*std) return "SELL";
+  }
+  if (strategy === "EMA Crossover") {
+    if (prices.length < 21) return "HOLD";
+    const e9=ema(prices,9), e21=ema(prices,21);
+    if (e9 > e21*1.001) return "BUY"; if (e9 < e21*0.999) return "SELL";
+  }
+  return "HOLD";
+}
+
+function startBot() {
+  if (running) return;
+  running = true;
+  document.getElementById("status").textContent = "Berjalan";
+  document.getElementById("status").className = "stat status-running";
+  interval = setInterval(tick, 3000);
+}
+
+function stopBot() {
+  running = false;
+  clearInterval(interval);
+  document.getElementById("status").textContent = "Berhenti";
+  document.getElementById("status").className = "stat status-stopped";
+}
+
+function tick() {
+  const price = getPrice();
+  prices.push(price);
+  if (prices.length > 30) prices.shift();
+  const signal = evaluate(document.getElementById("strategy").value, prices);
+  document.getElementById("price").textContent = price;
+  document.getElementById("balance").textContent = balance.toFixed(2);
+  const log = document.getElementById("log");
+  log.textContent += price + " | " + signal + " | bal=" + balance.toFixed(2) + "\n";
+  log.scrollTop = log.scrollHeight;
+  if (signal === "BUY") { balance -= 50; log.textContent += "  -> BUY @ " + price + "\n"; }
+  if (signal === "SELL") { balance += 0.001 * price; log.textContent += "  -> SELL @ " + price + "\n"; }
+}
+
+document.getElementById("demoMode").addEventListener("change", e => {
+  document.getElementById("apiKey").disabled = e.target.checked;
+  document.getElementById("apiSecret").disabled = e.target.checked;
+});
+</script>
+</body>
+</html>
