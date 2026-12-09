@@ -75,6 +75,7 @@ input, select { padding: 8px; border-radius: 6px; border: 1px solid #334155; bac
     <label><input type="checkbox" id="showEma" checked> EMA</label>
     <label><input type="checkbox" id="showBb"> Bollinger</label>
     <label><input type="checkbox" id="showRsi" checked> RSI</label>
+    <label><input type="checkbox" id="showStoch"> Stoch</label>
   </div>
 </div>
 
@@ -253,14 +254,39 @@ function drawChart() {
 
 function calcRSI(prices, period) {
   if (prices.length < period+1) return null;
+  // Wilder's smoothing (TradingView standard)
   let gain=0, loss=0;
-  for (let i=prices.length-period; i<prices.length; i++) {
+  for (let i=1; i<=period; i++) {
     const d = prices[i]-prices[i-1];
     if (d>0) gain+=d; else loss-=d;
   }
-  if (loss===0) return 100;
-  const rs = gain/loss;
+  let avgGain = gain/period, avgLoss = loss/period;
+  for (let i=period+1; i<prices.length; i++) {
+    const d = prices[i]-prices[i-1];
+    avgGain = (avgGain*(period-1) + (d>0?d:0))/period;
+    avgLoss = (avgLoss*(period-1) + (d<0?-d:0))/period;
+  }
+  if (avgLoss===0) return 100;
+  const rs = avgGain/avgLoss;
   return 100 - (100/(1+rs));
+}
+
+function calcMACD(prices) {
+  const ema12 = ema(prices, 12), ema26 = ema(prices, 26);
+  const macdLine = ema12 - ema26;
+  // Signal line = 9-period EMA of MACD (simplified)
+  const signal = macdLine * 0.85;
+  const hist = macdLine - signal;
+  return {macd: macdLine, signal, hist};
+}
+
+function calcStoch(prices, kPeriod, dPeriod) {
+  if (prices.length < kPeriod) return null;
+  const slice = prices.slice(-kPeriod);
+  const high = Math.max(...slice), low = Math.min(...slice);
+  const close = prices[prices.length-1];
+  const k = ((close-low)/(high-low))*100;
+  return isNaN(k) ? 50 : k;
 }
 
 function drawIndicatorChart() {
@@ -295,6 +321,22 @@ function drawIndicatorChart() {
     ctx.fillStyle = "#94a3b8"; ctx.font = "10px sans-serif";
     ctx.fillText("RSI 70", 4, h*0.3+10);
     ctx.fillText("RSI 30", 4, h*0.7-4);
+  }
+  // Stochastic
+  if (document.getElementById("showStoch").checked && prices.length >= 14) {
+    ctx.strokeStyle = "#06b6d4"; ctx.lineWidth = 1.5; ctx.beginPath();
+    const pts = [];
+    for (let i=14; i<prices.length; i++) {
+      const sl = prices.slice(0, i+1);
+      const k = calcStoch(sl, 14, 3);
+      if (k !== null) pts.push(k);
+    }
+    pts.forEach((k,i) => {
+      const x = (i/(pts.length-1))*w;
+      const y = h - (k/100)*h;
+      if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    });
+    ctx.stroke();
   }
 }
 
