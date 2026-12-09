@@ -59,7 +59,12 @@ input, select { padding: 8px; border-radius: 6px; border: 1px solid #334155; bac
   <h2>Market</h2>
   <div>Harga: <span id="price">-</span></div>
   <div>Saldo: <span id="balance">-</span></div>
-  <canvas id="chart" width="400" height="200" style="width:100%;margin-top:8px;background:#0f172a;border-radius:6px;"></canvas>
+  <canvas id="chart" width="600" height="300" style="width:100%;margin-top:8px;background:#0f172a;border-radius:6px;"></canvas>
+  <div class="row" style="margin-top:8px">
+    <label><input type="checkbox" id="showSma" checked> SMA</label>
+    <label><input type="checkbox" id="showEma" checked> EMA</label>
+    <label><input type="checkbox" id="showBb"> Bollinger</label>
+  </div>
 </div>
 
 <div class="card">
@@ -68,7 +73,7 @@ input, select { padding: 8px; border-radius: 6px; border: 1px solid #334155; bac
 </div>
 
 <script>
-let running = false, interval = null, balance = 10000, basePrice = 65000, prices = [];
+let running = false, interval = null, balance = 10000, basePrice = 65000, prices = [], candles = [];
 
 function getPrice() {
   basePrice += (Math.random() - 0.5) * 200;
@@ -131,6 +136,14 @@ function tick() {
   const price = getPrice();
   prices.push(price);
   if (prices.length > 30) prices.shift();
+  // Build candle from last 5 prices
+  if (prices.length >= 5) {
+    const slice = prices.slice(-5);
+    const o = slice[0], c = slice[slice.length-1];
+    const h = Math.max(...slice), l = Math.min(...slice);
+    candles.push({o,h,l,c});
+    if (candles.length > 20) candles.shift();
+  }
   const signal = evaluate(document.getElementById("strategy").value, prices);
   document.getElementById("price").textContent = price;
   document.getElementById("balance").textContent = balance.toFixed(2);
@@ -147,23 +160,80 @@ function drawChart() {
   const ctx = canvas.getContext("2d");
   const w = canvas.width, h = canvas.height;
   ctx.clearRect(0,0,w,h);
-  if (prices.length < 2) return;
-  const min = Math.min(...prices), max = Math.max(...prices);
+  if (candles.length < 2) return;
+  const allP = candles.flatMap(c=>[c.h,c.l]);
+  const min = Math.min(...allP), max = Math.max(...allP);
   const range = max - min || 1;
-  ctx.strokeStyle = "#3b82f6";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  prices.forEach((p,i) => {
-    const x = (i/(prices.length-1))*w;
-    const y = h - ((p-min)/range)*h*0.8 - h*0.1;
-    if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  const cw = w / candles.length;
+  const toY = p => h - ((p-min)/range)*h*0.8 - h*0.1;
+
+  // Draw candles
+  candles.forEach((c,i) => {
+    const x = i*cw + cw/2;
+    const color = c.c >= c.o ? "#22c55e" : "#ef4444";
+    ctx.strokeStyle = color; ctx.fillStyle = color;
+    // Wick
+    ctx.beginPath(); ctx.moveTo(x, toY(c.h)); ctx.lineTo(x, toY(c.l)); ctx.stroke();
+    // Body
+    const top = toY(Math.max(c.o,c.c)), bot = toY(Math.min(c.o,c.c));
+    ctx.fillRect(x-cw*0.3, top, cw*0.6, Math.max(1, bot-top));
   });
-  ctx.stroke();
-  // Draw last price dot
-  const last = prices[prices.length-1];
-  const lx = w, ly = h - ((last-min)/range)*h*0.8 - h*0.1;
-  ctx.fillStyle = "#22c55e";
-  ctx.beginPath(); ctx.arc(lx-5, ly, 4, 0, Math.PI*2); ctx.fill();
+
+  // SMA overlay
+  if (document.getElementById("showSma").checked && prices.length >= 5) {
+    ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 1.5; ctx.beginPath();
+    candles.forEach((c,i) => {
+      const sl = prices.slice(Math.max(0,i*5), (i+1)*5);
+      if (sl.length===0) return;
+      const s = sl.reduce((a,b)=>a+b,0)/sl.length;
+      const x = i*cw+cw/2, y = toY(s);
+      if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+  }
+
+  // EMA overlay
+  if (document.getElementById("showEma").checked && prices.length >= 9) {
+    ctx.strokeStyle = "#a855f7"; ctx.lineWidth = 1.5; ctx.beginPath();
+    let e = prices[0];
+    candles.forEach((c,i) => {
+      const idx = Math.min((i+1)*5-1, prices.length-1);
+      const k = 2/10; e = prices[idx]*k + e*(1-k);
+      const x = i*cw+cw/2, y = toY(e);
+      if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+  }
+
+  // Bollinger Bands
+  if (document.getElementById("showBb").checked && prices.length >= 20) {
+    ctx.strokeStyle = "#64748b"; ctx.lineWidth = 1; ctx.setLineDash([4,4]);
+    // Upper
+    ctx.beginPath();
+    candles.forEach((c,i) => {
+      const sl = prices.slice(Math.max(0, prices.length-20), prices.length);
+      if (sl.length < 20) return;
+      const s = sl.reduce((a,b)=>a+b,0)/sl.length;
+      const v = sl.reduce((a,b)=>a+(b-s)**2,0)/20;
+      const std = Math.sqrt(v);
+      const x = i*cw+cw/2, y = toY(s+2*std);
+      if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+    // Lower
+    ctx.beginPath();
+    candles.forEach((c,i) => {
+      const sl = prices.slice(Math.max(0, prices.length-20), prices.length);
+      if (sl.length < 20) return;
+      const s = sl.reduce((a,b)=>a+b,0)/sl.length;
+      const v = sl.reduce((a,b)=>a+(b-s)**2,0)/20;
+      const std = Math.sqrt(v);
+      const x = i*cw+cw/2, y = toY(s-2*std);
+      if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
 }
 
 document.getElementById("demoMode").addEventListener("change", e => {
