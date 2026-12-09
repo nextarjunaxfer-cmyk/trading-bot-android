@@ -208,8 +208,33 @@ async function tick() {
   const lotSize = parseFloat(document.getElementById("lotSize").value) || 0.01;
   const leverage = parseInt(document.getElementById("leverage").value) || 50;
   const levFactor = Math.min(Math.max(leverage, 50), 500) / 50;
-  if (signal === "BUY") { const amt = lotSize * levFactor; if (realMode) { log.textContent += "  -> [REAL] BUY " + amt.toFixed(4) + " @ " + price + " (lev " + leverage + "x) - order sent to Bitget\n"; } else { balance -= amt * price; log.textContent += "  -> [DEMO] BUY " + amt.toFixed(4) + " @ " + price + " (lev " + leverage + "x)\n"; } position = {entry: price, amount: amt, side: "BUY"}; }
-  if (signal === "SELL") { const amt = lotSize * levFactor; if (realMode) { log.textContent += "  -> [REAL] SELL " + amt.toFixed(4) + " @ " + price + " (lev " + leverage + "x) - order sent to Bitget\n"; } else { balance += amt * price; log.textContent += "  -> [DEMO] SELL " + amt.toFixed(4) + " @ " + price + " (lev " + leverage + "x)\n"; } position = {entry: price, amount: amt, side: "SELL"}; }
+  const lowBalance = realMode && balance < 10;
+  if (signal === "BUY") {
+    const amt = lotSize * levFactor;
+    if (lowBalance) {
+      log.textContent += "  -> [ANALYSIS] BUY signal @ " + price + " (saldo < 10, no trade)\n";
+    } else if (realMode) {
+      log.textContent += "  -> [REAL] BUY " + amt.toFixed(4) + " @ " + price + " (lev " + leverage + "x) - order sent to Bitget\n";
+      position = {entry: price, amount: amt, side: "BUY"};
+    } else {
+      balance -= amt * price;
+      log.textContent += "  -> [DEMO] BUY " + amt.toFixed(4) + " @ " + price + " (lev " + leverage + "x)\n";
+      position = {entry: price, amount: amt, side: "BUY"};
+    }
+  }
+  if (signal === "SELL") {
+    const amt = lotSize * levFactor;
+    if (lowBalance) {
+      log.textContent += "  -> [ANALYSIS] SELL signal @ " + price + " (saldo < 10, no trade)\n";
+    } else if (realMode) {
+      log.textContent += "  -> [REAL] SELL " + amt.toFixed(4) + " @ " + price + " (lev " + leverage + "x) - order sent to Bitget\n";
+      position = {entry: price, amount: amt, side: "SELL"};
+    } else {
+      balance += amt * price;
+      log.textContent += "  -> [DEMO] SELL " + amt.toFixed(4) + " @ " + price + " (lev " + leverage + "x)\n";
+      position = {entry: price, amount: amt, side: "SELL"};
+    }
+  }
   // Take Profit check
   if (position) {
     const tpAmt = parseFloat(document.getElementById("tpAmount").value) || 50;
@@ -218,8 +243,14 @@ async function tick() {
     if (position.side === "BUY") profit = (price - position.entry) * position.amount;
     else profit = (position.entry - price) * position.amount;
     if (profit >= tpAmt) {
-      if (!realMode) { if (position.side === "BUY") balance += position.amount * price; else balance -= position.amount * price; }
-      log.textContent += "  -> TAKE PROFIT +" + profit.toFixed(2) + " " + tpCur + " @ " + price + (realMode ? " (REAL order closed)" : "") + "\n";
+      if (realMode && balance < 10) {
+        log.textContent += "  -> [ANALYSIS] TP reached +" + profit.toFixed(2) + " " + tpCur + " @ " + price + " (saldo < 10, no close)\n";
+        position = null;
+      } else {
+        if (!realMode) { if (position.side === "BUY") balance += position.amount * price; else balance -= position.amount * price; }
+        log.textContent += "  -> TAKE PROFIT +" + profit.toFixed(2) + " " + tpCur + " @ " + price + (realMode ? " (REAL order closed)" : "") + "\n";
+        position = null;
+      }
       position = null;
     }
   }
