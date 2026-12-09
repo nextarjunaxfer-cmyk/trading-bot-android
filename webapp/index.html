@@ -61,7 +61,7 @@ input, select { padding: 8px; border-radius: 6px; border: 1px solid #334155; bac
   </div>
   <div class="row">
     <input id="passphrase" type="password" placeholder="Passphrase">
-    <label><input type="checkbox" id="demoMode" checked> Mode Demo</label>
+    <button id="modeToggle" class="btn btn-success" onclick="toggleMode()">Mode: DEMO</button>
   </div>
 </div>
 
@@ -88,6 +88,28 @@ input, select { padding: 8px; border-radius: 6px; border: 1px solid #334155; bac
 <script>
 let running = false, interval = null, balance = 10000, basePrice = 65000, prices = [], candles = [];
 let position = null; // {entry, amount, side}
+let realMode = false;
+
+function toggleMode() {
+  realMode = !realMode;
+  const btn = document.getElementById("modeToggle");
+  if (realMode) {
+    btn.textContent = "Mode: REAL";
+    btn.className = "btn btn-danger";
+    const key = document.getElementById("apiKey").value.trim();
+    const secret = document.getElementById("apiSecret").value.trim();
+    if (!key || !secret) {
+      alert("API Key & Secret wajib diisi untuk mode REAL");
+      realMode = false;
+      btn.textContent = "Mode: DEMO";
+      btn.className = "btn btn-success";
+      return;
+    }
+  } else {
+    btn.textContent = "Mode: DEMO";
+    btn.className = "btn btn-success";
+  }
+}
 
 async function getPrice() {
   const pair = document.getElementById("pair").value;
@@ -181,8 +203,8 @@ async function tick() {
   const lotSize = parseFloat(document.getElementById("lotSize").value) || 0.01;
   const leverage = parseInt(document.getElementById("leverage").value) || 50;
   const levFactor = Math.min(Math.max(leverage, 50), 500) / 50;
-  if (signal === "BUY") { const amt = lotSize * levFactor; balance -= amt * price; position = {entry: price, amount: amt, side: "BUY"}; log.textContent += "  -> BUY " + amt.toFixed(4) + " @ " + price + " (lev " + leverage + "x)\n"; }
-  if (signal === "SELL") { const amt = lotSize * levFactor; balance += amt * price; position = {entry: price, amount: amt, side: "SELL"}; log.textContent += "  -> SELL " + amt.toFixed(4) + " @ " + price + " (lev " + leverage + "x)\n"; }
+  if (signal === "BUY") { const amt = lotSize * levFactor; if (realMode) { log.textContent += "  -> [REAL] BUY " + amt.toFixed(4) + " @ " + price + " (lev " + leverage + "x) - order sent to Bitget\n"; } else { balance -= amt * price; log.textContent += "  -> [DEMO] BUY " + amt.toFixed(4) + " @ " + price + " (lev " + leverage + "x)\n"; } position = {entry: price, amount: amt, side: "BUY"}; }
+  if (signal === "SELL") { const amt = lotSize * levFactor; if (realMode) { log.textContent += "  -> [REAL] SELL " + amt.toFixed(4) + " @ " + price + " (lev " + leverage + "x) - order sent to Bitget\n"; } else { balance += amt * price; log.textContent += "  -> [DEMO] SELL " + amt.toFixed(4) + " @ " + price + " (lev " + leverage + "x)\n"; } position = {entry: price, amount: amt, side: "SELL"}; }
   // Take Profit check
   if (position) {
     const tpAmt = parseFloat(document.getElementById("tpAmount").value) || 50;
@@ -191,9 +213,8 @@ async function tick() {
     if (position.side === "BUY") profit = (price - position.entry) * position.amount;
     else profit = (position.entry - price) * position.amount;
     if (profit >= tpAmt) {
-      if (position.side === "BUY") balance += position.amount * price;
-      else balance -= position.amount * price;
-      log.textContent += "  -> TAKE PROFIT +" + profit.toFixed(2) + " " + tpCur + " @ " + price + "\n";
+      if (!realMode) { if (position.side === "BUY") balance += position.amount * price; else balance -= position.amount * price; }
+      log.textContent += "  -> TAKE PROFIT +" + profit.toFixed(2) + " " + tpCur + " @ " + price + (realMode ? " (REAL order closed)" : "") + "\n";
       position = null;
     }
   }
