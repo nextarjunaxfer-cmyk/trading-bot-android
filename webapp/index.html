@@ -228,26 +228,32 @@ async function tick() {
   const lowBalance = realMode && balance < 10;
   if (signal === "BUY") {
     const amt = lotSize * levFactor;
-    if (lowBalance) {
-      log.textContent += "  -> [ANALYSIS] BUY signal @ " + price + " (saldo < 10, no trade)\n";
-    } else if (realMode) {
-      log.textContent += "  -> [REAL] BUY " + amt.toFixed(4) + " @ " + price + " (lev " + leverage + "x) - order sent to Bitget\n";
-      position = {entry: price, amount: amt, side: "BUY"};
+    const cost = amt * price;
+    if (realMode) {
+      if (balance < cost) {
+        log.textContent += "  -> [REAL] BUY skipped - saldo " + balance.toFixed(2) + " < " + cost.toFixed(2) + "\n";
+      } else {
+        log.textContent += "  -> [REAL] BUY " + amt.toFixed(4) + " @ " + price + " (lev " + leverage + "x) - order sent to Bitget\n";
+        position = {entry: price, amount: amt, side: "BUY"};
+      }
     } else {
-      balance -= amt * price;
-      log.textContent += "  -> [DEMO] BUY " + amt.toFixed(4) + " @ " + price + " (lev " + leverage + "x)\n";
-      position = {entry: price, amount: amt, side: "BUY"};
+      if (balance < cost) {
+        log.textContent += "  -> [DEMO] BUY skipped - saldo " + balance.toFixed(2) + " < " + cost.toFixed(2) + "\n";
+      } else {
+        balance -= cost;
+        log.textContent += "  -> [DEMO] BUY " + amt.toFixed(4) + " @ " + price + " (lev " + leverage + "x)\n";
+        position = {entry: price, amount: amt, side: "BUY"};
+      }
     }
   }
   if (signal === "SELL") {
     const amt = lotSize * levFactor;
-    if (lowBalance) {
-      log.textContent += "  -> [ANALYSIS] SELL signal @ " + price + " (saldo < 10, no trade)\n";
-    } else if (realMode) {
+    const proceeds = amt * price;
+    if (realMode) {
       log.textContent += "  -> [REAL] SELL " + amt.toFixed(4) + " @ " + price + " (lev " + leverage + "x) - order sent to Bitget\n";
       position = {entry: price, amount: amt, side: "SELL"};
     } else {
-      balance += amt * price;
+      balance += proceeds;
       log.textContent += "  -> [DEMO] SELL " + amt.toFixed(4) + " @ " + price + " (lev " + leverage + "x)\n";
       position = {entry: price, amount: amt, side: "SELL"};
     }
